@@ -198,11 +198,12 @@ function build(filter) {
   const q = filter.trim().toLowerCase();
   list.innerHTML = "";
   let shown = 0;
-  [...prelude, ...verses].forEach(verse => {
+  [...prelude, ...verses].forEach((verse, i) => {
     if (q && !(verse.m.toLowerCase().includes(q) || verse.t.toLowerCase().includes(q))) return;
     shown++;
     const det = document.createElement("details");
     det.className = "verse";
+    det.dataset.key = verse.label ? "pre" + i : "verse" + verse.v;
     if (q) det.open = true;
 
     const sum = document.createElement("summary");
@@ -242,19 +243,52 @@ build("");
   #bgplayer { position:fixed; right:1rem; bottom:1rem; z-index:50; display:flex; align-items:center; gap:.6rem; background:var(--card); border:1px solid var(--gold); border-radius:999px; padding:.35rem .8rem .35rem .45rem; box-shadow:0 18px 40px -20px rgba(70,45,10,.6); font-family:"Cormorant Garamond", Georgia, serif; color:var(--accent2); }
   #bgplayer button { width:2.4rem; height:2.4rem; border-radius:50%; border:0; cursor:pointer; background:radial-gradient(circle at 30% 30%, var(--gold), var(--accent)); color:#fffaf0; font-size:1rem; display:flex; align-items:center; justify-content:center; }
   #bgplayer span { font-size:.95rem; }
+  details.verse.now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold), 0 18px 40px -24px rgba(70,45,10,.55); }
   #ytaudio { position:fixed; width:1px; height:1px; left:-10px; top:-10px; opacity:0; pointer-events:none; border:0; }
 </style>
 <div id="bgplayer" aria-label="Background audio">
   <button id="bgbtn" type="button" aria-label="Play background audio" aria-pressed="false">&#9654;</button>
   <span id="bgstate">Background audio</span>
 </div>
-<iframe id="ytaudio" title="Background audio" allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/ATflA6WOy0I?enablejsapi=1&loop=1&playlist=ATflA6WOy0I&controls=0"></iframe>
+<iframe id="ytaudio" title="Background audio" allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/dTWckdT_TNQ?enablejsapi=1&loop=1&playlist=dTWckdT_TNQ&controls=0"></iframe>
 <script>
   (function () {
     const btn = document.getElementById("bgbtn");
     const state = document.getElementById("bgstate");
     const frame = document.getElementById("ytaudio");
     let playing = false;
+
+    // Section start times (seconds) in the recording dTWckdT_TNQ, taken from the video's chapter list.
+    const timeline = [
+      { at: 4,   key: "pre0" },   // Vishnu sahasranam begins: Atha Dhyanam
+      { at: 58,  key: "pre1" },   // Vaishampayana uvacha
+      { at: 92,  key: "pre2" },   // Bhishma uvacha
+      { at: 274, key: "pre6" },   // Dhyanam
+      { at: 404, key: "verse1" }  // Stotram begins: verse 1
+    ];
+    let current = null;
+    function highlight(t) {
+      let key = null;
+      timeline.forEach(s => { if (t >= s.at) key = s.key; });
+      if (key === current) return;
+      current = key;
+      document.querySelectorAll("details.verse.now").forEach(d => d.classList.remove("now"));
+      if (key) {
+        const el = document.querySelector('[data-key="' + key + '"]');
+        if (el) el.classList.add("now");
+      }
+    }
+    window.addEventListener("message", e => {
+      if (typeof e.data !== "string" || e.origin.indexOf("youtube") === -1) return;
+      let d;
+      try { d = JSON.parse(e.data); } catch (err) { return; }
+      if (d.event === "infoDelivery" && d.info && typeof d.info.currentTime === "number") {
+        highlight(d.info.currentTime);
+      }
+    });
+    frame.addEventListener("load", () => {
+      frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "ytaudio", channel: "widget" }), "*");
+    });
     function send(func) {
       frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: [] }), "*");
     }
